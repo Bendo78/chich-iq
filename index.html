@@ -132,6 +132,13 @@ label { font-weight: 700; font-size: 15px; display: grid; gap: 4px; }
 .grid { grid-auto-rows: minmax(0, 1fr); } .grid > * { overflow: hidden; line-height: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; }
 .seq .hole { background: var(--ochre); border: 3px solid var(--ink); border-radius: 12px; padding: 0 16px; } .dans { font: 400 25px/1.1 var(--fat); min-width: 44px; color: var(--verm); }
 .answer { font: 400 clamp(38px, 10vmin, 62px)/1 var(--fat); min-width: 150px; min-height: 1.25em; padding: 4px 18px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; color: var(--verm); font-variant-numeric: tabular-nums; display: grid; place-items: center; }
+
+.pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; cursor: pointer; } .pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pick .vide { color: #6d647c; } .pick small { font: 600 15px var(--ui); color: var(--verm); flex: none; }
+.nameline { min-height: 56px; width: min(100%, 360px); padding: 6px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font: 700 28px/38px var(--ui); display: flex; align-items: center; justify-content: center; white-space: pre; flex: none; } .nameline i { width: 3px; height: 30px; margin-left: 2px; background: var(--pink); animation: caret 1s steps(1) infinite; } @keyframes caret { 50% { opacity: 0; } }
+.azerty { display: flex; flex-direction: column; gap: 7px; flex: 1; min-height: 180px; } .azerty > div { display: flex; gap: 4px; flex: 1; min-height: 0; justify-content: center; } .azerty .key { flex: 1 1 0; max-width: 64px; min-height: 38px; padding: 0; border-width: 2px; border-radius: 10px; font: 700 21px/1 var(--ui); touch-action: manipulation; user-select: none; -webkit-user-select: none; box-shadow: 0 3px 0 var(--ink); } .azerty .w { flex-grow: 1.6; max-width: 96px; } .azerty .w2 { flex-grow: 1.4; max-width: 120px; font-size: 17px; } .azerty .sp { flex-grow: 4; max-width: 330px; font-size: 17px; } .azerty .on { background-color: var(--ochre); }
+.nrow { flex: none; align-items: center; flex-wrap: nowrap; } .nrow .btn { flex: 1; }
+@media (max-width: 959px) and (max-height: 600px) { .azerty { min-height: 148px; gap: 5px; } .azerty .key { min-height: 32px; } }
+.nrow .btn { min-width: 0; } @media (max-width: 959px) and (max-height: 540px) { .azerty { min-height: 116px; gap: 4px; } .azerty .key { min-height: 25px; } .nrow .btn { min-height: 40px; padding-block: 4px; } #bot > .join { gap: 5px; } }
 </style></head>
 <body><main class="book"><section class="page" id="top"></section><section class="page" id="bot"></section></main>
 <script>// Les navigateurs ralentissent à une fois par minute les minuteries d'un onglet caché : on les fait tourner dans un worker,
@@ -1109,15 +1116,13 @@ window.Demos = function ({ h, glyph, poly, svg, SYMS, S }) {
   function home(prefill) {
     clearRun(); code = null; st = null; view = 'home'; set('room', null);
     stage(h('h1', {}, 'CHICH-IQ', h('small', {}, 'Qui sera le plus débile ?')), prof(me.name ? any([`Encore toi, ${me.name} ? Parfait, il me manquait un cobaye.`, 'Huit épreuves, un QI inventé, des amitiés brisées. C’est parti !', 'Échauffe tes neurones, on passe en direct !']) : 'Wesh ! Bienvenue dans CHICH‑IQ. Je suis le prof Neuille. Choisis ton pseudo !', 'idle'));
-    const name = h('input', { class: 'field', id: 'pseudo', maxlength: 14, autocomplete: 'nickname', enterkeyhint: 'done', value: me.name });
-    name.onkeydown = e => e.key === 'Enter' && name.blur();
-    name.oninput = () => { me.name = name.value.trim(); set('name', me.name); };
+    const name = h('button', { class: 'field pick', type: 'button', id: 'pseudo', onclick: () => nameScreen(prefill) }, h('span', { class: me.name ? '' : 'vide' }, me.name || 'Choisir un pseudo'), h('small', {}, me.name ? 'Changer' : ''));
     const avs = h('div', { class: 'avs', role: 'group', 'aria-label': 'Choisis ta tête' }, ART.a.map((_, i) => h('button', { type: 'button', 'aria-label': 'Tête ' + (i + 1), 'aria-pressed': String(i === me.avatar), onclick: e => { me.avatar = i; set('avatar', i); [...avs.children].forEach((b, j) => b.setAttribute('aria-pressed', String(j === i))); S.at('spark', e.currentTarget, 1.5); beep(520 + i * 60, .1); } }, avatar(i))));
     let busy = false;
-    const go = async (fn, body) => { if (busy) return; if (!me.name) { toast('Choisis d’abord un pseudo.'); return name.focus(); } busy = true; try { enter(await rpc(fn, { ...body, p_token: token, p_name: me.name, p_avatar: me.avatar, p_v: 3 })); } catch (e) { toast(e.message); } busy = false; };
-    const ask = () => { if (!me.name) { toast('Choisis d’abord un pseudo.'); return name.focus(); } document.activeElement?.blur(); codeScreen(c => go('join_room', { p_code: c })); };
+    const go = async (fn, body) => { if (busy) return; if (!me.name) return nameScreen(prefill, () => go(fn, body)); busy = true; try { enter(await rpc(fn, { ...body, p_token: token, p_name: me.name, p_avatar: me.avatar, p_v: 3 })); } catch (e) { toast(e.message); } busy = false; };
+    const ask = () => { if (!me.name) return nameScreen(prefill, ask); codeScreen(c => go('join_room', { p_code: c })); };
     const direct = prefill && prefill.length === 4;
-    show(bot, '', h('label', { for: 'pseudo' }, 'Ton pseudo', name), avs, btn(direct ? 'Rejoindre le salon ' + prefill : 'Rejoindre un salon', () => direct ? go('join_room', { p_code: prefill }) : ask(), direct ? 'sun' : 'alt'), direct && h('button', { class: 'tool', type: 'button', onclick: ask }, 'Entrer un autre code'), btn('Créer un salon', () => go('create_room', {}), prefill ? 'alt' : 'sun'),
+    show(bot, '', h('label', {}, 'Ton pseudo', name), avs, btn(direct ? 'Rejoindre le salon ' + prefill : 'Rejoindre un salon', () => direct ? go('join_room', { p_code: prefill }) : ask(), direct ? 'sun' : 'alt'), direct && h('button', { class: 'tool', type: 'button', onclick: ask }, 'Entrer un autre code'), btn('Créer un salon', () => go('create_room', {}), prefill ? 'alt' : 'sun'),
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('button', { class: 'tool', type: 'button', onclick: () => board(null) }, 'Classement'), h('button', { class: 'tool', type: 'button', onclick: practice }, 'Entraînement'), h('button', { class: 'tool', type: 'button', onclick: e => { muted = !muted; set('muted', muted); S.mute(muted); e.target.textContent = muted ? 'Son coupé' : 'Son activé'; } }, muted ? 'Son coupé' : 'Son activé')));
   }
   // saisie du code : clavier de lettres dans la page (le clavier du téléphone masquait le champ), clavier physique et collage acceptés
@@ -1134,11 +1139,25 @@ window.Demos = function ({ h, glyph, poly, svg, SYMS, S }) {
     show(bot, 'join', h('div', { class: 'abc' }, [...'ABCDEFGHJKLMNPQRSTUVWXYZ'].map(c => h('button', { class: 'key', type: 'button', onclick: () => put(c) }, c))), h('div', { class: 'row', style: 'justify-content:space-between' }, h('button', { class: 'tool', type: 'button', onclick: () => { off(); home(); } }, 'Retour'), navigator.clipboard?.readText && h('button', { class: 'tool', type: 'button', onclick: async () => { try { paste(await navigator.clipboard.readText()); } catch { toast('Collage refusé. Tape les lettres.'); } } }, 'Coller'), h('button', { class: 'tool', type: 'button', onclick: back }, 'Effacer')));
     draw();
   }
-  // hauteur réellement visible (clavier ouvert compris), et page du haut repliée pendant la saisie du pseudo
+  // saisie du pseudo : clavier AZERTY dans la page, même raison ; clavier physique et collage acceptés
+  function nameScreen(prefill, then) {
+    clearRun(); view = 'name'; skill(); let v = me.name, maj = !v, num = false; const line = h('div', { class: 'nameline', role: 'status' }), kb = h('div', { class: 'azerty' });
+    const draw = () => { line.replaceChildren(h('span', {}, v), h('i', {})); line.setAttribute('aria-label', v ? 'Pseudo : ' + v : 'Pseudo vide'); ok.disabled = !v.trim(); };
+    const put = c => { if (v.length >= 14) return toast('14 caractères maximum.'); if (c === ' ' && (!v || v.endsWith(' '))) return; v += c; beep(520 + v.length * 25, .06); const m = maj; maj = c === ' '; if (m !== maj) keys(); draw(); };
+    const back = () => { v = v.slice(0, -1); if (!v && !maj) { maj = true; keys(); } draw(); };
+    const off = () => { document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); };
+    const valid = () => { const n = v.trim(); if (!n) return; me.name = n; set('name', n); off(); home(prefill); then?.(); };
+    const onKey = e => { if (view !== 'name') return off(); if (e.ctrlKey || e.metaKey || (e.altKey && !e.getModifierState('AltGraph'))) return; if (e.key === 'Enter') { if (e.target.closest?.('button')) return; e.preventDefault(); valid(); } else if (e.key === 'Backspace') { e.preventDefault(); back(); } else if (/^[\p{L}\p{N} _.!?'-]$/u.test(e.key)) { e.preventDefault(); put(e.key); } };
+    const onPaste = e => { if (view !== 'name') return off(); v = (v + e.clipboardData.getData('text').replace(/\s+/g, ' ')).trimStart().slice(0, 14); draw(); };
+    document.addEventListener('keydown', onKey); document.addEventListener('paste', onPaste);
+    const key = (c, f, cls, lab) => h('button', { class: 'key ' + (cls || ''), type: 'button', 'aria-label': lab || c, onpointerdown: e => { if (e.button) return; e.preventDefault(); f(); }, onclick: e => { if (!e.detail) f(); } }, c);
+    const keys = () => { const rows = num ? ['1234567890', "éèàçùêïôëâ", "-_.!?'"] : ['azertyuiop', 'qsdfghjklm', 'wxcvbn']; kb.replaceChildren(...rows.map((r, i) => h('div', {}, i === 2 && key('⇧', () => { maj = !maj; keys(); }, 'w' + (maj ? ' on' : ''), 'Majuscule'), [...r].map(c => { const x = maj ? c.toUpperCase() : c; return key(x, () => put(x)); }), i === 2 && key('⌫', back, 'w', 'Effacer'))), h('div', {}, key(num ? 'ABC' : '123 é', () => { num = !num; keys(); }, 'w2', 'Changer de clavier'), key('espace', () => put(' '), 'sp', 'Espace'))); };
+    const ok = btn('Valider', valid, 'sun'); stage(cap('Ton pseudo', 'sm y'), line, prof(any(['Écris ton nom, que je sache qui humilier.', 'Un pseudo. Si tu bloques déjà là, on est mal.', 'Mets un truc court. Je vais le répéter souvent.']), 'smug'));
+    show(bot, 'join', kb, h('div', { class: 'row nrow' }, h('button', { class: 'tool', type: 'button', onclick: () => { off(); home(prefill); } }, 'Retour'), ok)); keys(); draw();
+  }
+  // hauteur réellement visible
   const vv = window.visualViewport, fitV = () => { document.documentElement.style.setProperty('--vh', (vv ? vv.height : innerHeight) + 'px'); if (vv && vv.scale === 1 && scrollY) scrollTo(0, 0); };
   vv?.addEventListener('resize', fitV); vv?.addEventListener('scroll', fitV); addEventListener('resize', fitV); fitV();
-  const typing = () => document.body.classList.toggle('typing', document.activeElement?.tagName === 'INPUT');
-  document.addEventListener('focusin', typing); document.addEventListener('focusout', () => setTimeout(typing, 80));
   const li = (p, rank, val, cls = '') => h('li', { class: cls }, rank != null && h('span', { class: 'r' }, rank <= 3 ? S.spr('p' + rank, 29) : String(rank)), avatar(p.avatar), h('span', { class: 'n' }, p.name), h('span', { class: 'v' }, val));
   async function board(days) {
     view = 'board'; const back = btn('Retour', () => home(), 'alt');
